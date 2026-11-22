@@ -16,7 +16,7 @@ export default function LoginPage() {
 
   const handleDemoFill = () => {
     setIdentifier("demo@sonora.music");
-    setPassword("password123");
+    setPassword("Open123");
     setError(null);
   };
 

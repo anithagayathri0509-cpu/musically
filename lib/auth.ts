@@ -20,7 +20,7 @@ export interface SessionUser {
 const devUserStore = new Map<string, { id: string; name: string; username: string; email: string; passwordHash: string; profileImage?: string; createdAt: Date }>();
 
 // Prepopulate a demo user for instant testing
-const demoPasswordHash = bcrypt.hashSync("password123", 10);
+const demoPasswordHash = bcrypt.hashSync("Open123", 10);
 const demoUserObj = {
   id: "usr-demo-1",
   name: "Alex Rivera",

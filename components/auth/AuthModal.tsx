@@ -28,7 +28,7 @@ export function AuthModal({ isOpen, initialTab = "login", onClose }: AuthModalPr
   const handleDemoFill = () => {
     setTab("login");
     setIdentifier("demo@sonora.music");
-    setPassword("password123");
+    setPassword("Open123");
     setError(null);
   };
 
