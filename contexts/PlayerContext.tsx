@@ -96,11 +96,25 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   shuffleRef.current = shuffle;
 
   const playNextRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const bgAudioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Initialize Audio Provider
+  // Initialize Audio Provider & Mobile Background Audio Session Bridge
   useEffect(() => {
     const audioProvider = new HTML5AudioProvider();
     providerRef.current = audioProvider;
+
+    // Mobile background audio bridge: Keep a silent looping audio element to maintain
+    // active OS media playback session priority when user switches apps or locks mobile screen
+    if (typeof window !== "undefined") {
+      try {
+        const bgAudio = new Audio("/silent.wav");
+        bgAudio.loop = true;
+        bgAudio.volume = 0.05;
+        bgAudioRef.current = bgAudio;
+      } catch (e) {
+        console.warn("Silent audio init error:", e);
+      }
+    }
 
     const unsubscribe = audioProvider.onStateChange((state: AudioPlaybackState) => {
       // YouTube tracks are exclusively handled by YouTubePlayerEmbed, never HTML5 audio
@@ -124,8 +138,52 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       unsubscribe();
       unEnded?.();
       audioProvider.cleanup();
+      if (bgAudioRef.current) {
+        bgAudioRef.current.pause();
+        bgAudioRef.current.src = "";
+      }
     };
   }, []);
+
+  // Synchronize Mobile Background Audio Session & MediaSession Playback State
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    if (bgAudioRef.current) {
+      if (isPlaying) {
+        bgAudioRef.current.play().catch(() => {});
+      } else {
+        bgAudioRef.current.pause();
+      }
+    }
+
+    if ("mediaSession" in navigator) {
+      try {
+        navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+      } catch {}
+    }
+  }, [isPlaying]);
+
+  // Synchronize MediaSession Metadata for Lockscreen & Bluetooth (both YouTube and Catalog)
+  useEffect(() => {
+    if (typeof window === "undefined" || !("mediaSession" in navigator) || !currentTrack) return;
+
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: currentTrack.title,
+        artist: currentTrack.artist,
+        album: currentTrack.album || "Musically Hi-Fi",
+        artwork: [
+          { src: currentTrack.artwork, sizes: "96x96", type: "image/jpeg" },
+          { src: currentTrack.artwork, sizes: "128x128", type: "image/jpeg" },
+          { src: currentTrack.artwork, sizes: "192x192", type: "image/jpeg" },
+          { src: currentTrack.artwork, sizes: "512x512", type: "image/jpeg" },
+        ],
+      });
+    } catch (e) {
+      console.warn("MediaSession metadata update error:", e);
+    }
+  }, [currentTrack]);
 
   // Fetch user likes from server (clear on logout)
   useEffect(() => {
@@ -612,6 +670,60 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     duration,
     volume,
   ]);
+
+  // Synchronize Hardware Media Keys & Mobile Lockscreen Controls
+  useEffect(() => {
+    if (typeof window === "undefined" || !("mediaSession" in navigator)) return;
+
+    const setHandler = (action: MediaSessionAction, handler: (() => void) | ((details: any) => void) | null) => {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler);
+      } catch {}
+    };
+
+    setHandler("play", () => {
+      togglePlay();
+    });
+    setHandler("pause", () => {
+      togglePlay();
+    });
+    setHandler("previoustrack", () => {
+      playPrevious();
+    });
+    setHandler("nexttrack", () => {
+      playNext();
+    });
+    setHandler("seekto", (details: any) => {
+      if (details && typeof details.seekTime === "number") {
+        seek(details.seekTime);
+      }
+    });
+    setHandler("seekbackward", (details: any) => {
+      const offset = (details && details.seekOffset) || 10;
+      seek(Math.max(0, currentTime - offset));
+    });
+    setHandler("seekforward", (details: any) => {
+      const offset = (details && details.seekOffset) || 10;
+      seek(Math.min(duration, currentTime + offset));
+    });
+    setHandler("stop", () => {
+      togglePlay();
+    });
+
+    return () => {
+      const actions: MediaSessionAction[] = [
+        "play",
+        "pause",
+        "previoustrack",
+        "nexttrack",
+        "seekto",
+        "seekbackward",
+        "seekforward",
+        "stop",
+      ];
+      actions.forEach((act) => setHandler(act, null));
+    };
+  }, [togglePlay, playNext, playPrevious, seek, currentTime, duration]);
 
   return (
     <PlayerContext.Provider

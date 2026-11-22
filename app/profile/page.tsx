@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { User, Settings, Sliders, LogOut, Check, Sun, Moon } from "lucide-react";
+import { User, Settings, Sliders, LogOut, Check, Sun, Moon, Download, Smartphone } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -136,6 +136,31 @@ export default function ProfilePage() {
             <span className="text-[10px] text-[var(--text-subdued)]">Crisp Pearl & Golden Yellow</span>
           </button>
         </div>
+      </div>
+
+      {/* PWA Mobile Installation Section */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] space-y-4 shadow-lg">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[var(--text-primary)] font-bold">
+            <Smartphone className="w-5 h-5 text-[#facc15]" />
+            <h2>Mobile App & Offline Playback</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event("sonora:open-install"));
+              }
+            }}
+            className="px-4 py-2 rounded-full neon-gradient-gold text-black text-xs font-bold shadow-[0_0_12px_rgba(250,204,21,0.5)] hover:scale-105 active:scale-95 transition flex items-center gap-1.5"
+          >
+            <Download className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>Install App</span>
+          </button>
+        </div>
+        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+          Install Musically directly onto your phone or desktop. Enjoy a fullscreen standalone experience with lockscreen media controls, background audio playback, and ultra-fast cached navigation.
+        </p>
       </div>
 
       {/* Preferences Section */}

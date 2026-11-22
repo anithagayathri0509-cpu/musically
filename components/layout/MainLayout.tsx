@@ -7,6 +7,7 @@ import { MobileNav } from "./MobileNav";
 import { GlobalAudioPlayer } from "@/components/player/GlobalAudioPlayer";
 import { ExpandedPlayer } from "@/components/player/ExpandedPlayer";
 import { YouTubePlayerEmbed } from "@/components/player/YouTubePlayerEmbed";
+import { InstallAppPrompt } from "./InstallAppPrompt";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { CommandPalette } from "@/components/search/CommandPalette";
 import { usePlaylist } from "@/contexts/PlaylistContext";
@@ -52,6 +53,9 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
 
       {/* Expanded Fullscreen Player Modal */}
       <ExpandedPlayer />
+
+      {/* PWA Mobile Installation Prompt */}
+      <InstallAppPrompt />
 
       {/* Auth Modal */}
       <AuthModal

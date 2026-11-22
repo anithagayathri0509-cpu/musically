@@ -354,13 +354,13 @@ export default function PlaylistPage({
       </div>
 
       {/* Action Controls */}
-      <div className="px-4 sm:px-6 md:px-8 py-4 sm:py-5 flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3 sm:gap-4">
+      <div className="px-4 sm:px-6 md:px-8 py-3.5 sm:py-5 flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           {tracks.length > 0 && (
             <>
               <button
                 onClick={handlePlayAll}
-                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full neon-gradient-gold text-black flex items-center justify-center shadow-[0_0_20px_rgba(250,204,21,0.5)] hover:scale-105 active:scale-95 transition"
+                className="shrink-0 aspect-square w-12 h-12 sm:w-14 sm:h-14 rounded-full neon-gradient-gold text-black flex items-center justify-center shadow-[0_0_20px_rgba(250,204,21,0.5)] hover:scale-105 active:scale-95 transition"
                 title="Play playlist"
               >
                 <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-black translate-x-0.5" />
@@ -368,7 +368,7 @@ export default function PlaylistPage({
 
               <button
                 onClick={handleShufflePlay}
-                className="p-2.5 sm:p-3 rounded-full hover:bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[#facc15] transition"
+                className="shrink-0 p-2.5 sm:p-3 rounded-full hover:bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[#facc15] transition"
                 title="Shuffle play"
               >
                 <Shuffle className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -379,7 +379,7 @@ export default function PlaylistPage({
           {isOwner && (
             <button
               onClick={() => setIsEditing(true)}
-              className="p-2.5 rounded-full hover:bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
+              className="shrink-0 p-2.5 rounded-full hover:bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
               title="Edit playlist"
             >
               <Edit2 className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -390,7 +390,7 @@ export default function PlaylistPage({
           {isOwner && (
             <button
               onClick={handleTogglePrivacy}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition hover:scale-105 active:scale-95 ${
+              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition hover:scale-105 active:scale-95 whitespace-nowrap ${
                 playlist.isPublic
                   ? "bg-[#00f0ff]/10 text-[#00f0ff] border-[#00f0ff]/30 hover:bg-[#00f0ff]/20"
                   : "bg-[#facc15]/10 text-[#facc15] border-[#facc15]/30 hover:bg-[#facc15]/20"
@@ -399,11 +399,15 @@ export default function PlaylistPage({
             >
               {playlist.isPublic ? (
                 <>
-                  <Globe className="w-3.5 h-3.5" /> Make Private
+                  <Globe className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Make Private</span>
+                  <span className="sm:hidden">Private</span>
                 </>
               ) : (
                 <>
-                  <Lock className="w-3.5 h-3.5" /> Make Public
+                  <Lock className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Make Public</span>
+                  <span className="sm:hidden">Public</span>
                 </>
               )}
             </button>
@@ -413,7 +417,7 @@ export default function PlaylistPage({
           <button
             onClick={handleClonePlaylist}
             disabled={isCloning}
-            className="px-3.5 py-1.5 rounded-full bg-[var(--bg-card)] hover:bg-[var(--bg-card-hover)] text-[var(--text-primary)] hover:text-[#facc15] border border-[var(--border-subtle)] hover:border-[#facc15]/40 text-xs font-semibold flex items-center gap-1.5 transition hover:scale-105 active:scale-95 shadow-sm"
+            className="shrink-0 px-3 py-1.5 rounded-full bg-[var(--bg-card)] hover:bg-[var(--bg-card-hover)] text-[var(--text-primary)] hover:text-[#facc15] border border-[var(--border-subtle)] hover:border-[#facc15]/40 text-xs font-semibold flex items-center gap-1.5 transition hover:scale-105 active:scale-95 shadow-sm whitespace-nowrap"
             title="Save a private copy of this playlist with all songs"
           >
             {isCloning ? (
@@ -421,13 +425,14 @@ export default function PlaylistPage({
             ) : (
               <Copy className="w-3.5 h-3.5 text-[#facc15]" />
             )}
-            <span>Save as My Private Playlist</span>
+            <span className="hidden sm:inline">Save as My Private Playlist</span>
+            <span className="sm:hidden">Save Copy</span>
           </button>
         </div>
 
         {/* Options Menu (Owner only) */}
         {isOwner && (
-          <div className="relative">
+          <div className="relative shrink-0">
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className="p-2.5 rounded-full hover:bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"

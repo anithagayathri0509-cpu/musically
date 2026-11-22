@@ -109,6 +109,13 @@ export function YouTubePlayerEmbed() {
             } else if (event.data === 2) {
               // Ignore transient paused states during track transitions
               if (!isSwitchingTrackRef.current) {
+                // If paused while document is hidden on mobile, immediately resume background audio
+                if (typeof document !== "undefined" && document.hidden && isPlayingRef.current) {
+                  try {
+                    playerRef.current.playVideo?.();
+                    return;
+                  } catch {}
+                }
                 setIsPlayingState(false);
               }
             } else if (event.data === 0) {
@@ -189,6 +196,30 @@ export function YouTubePlayerEmbed() {
     return () => clearInterval(interval);
   }, [isYT, isPlaying, updatePlaybackTime]);
 
+  // Maintain background playback on mobile when switching apps or locking screen
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (isPlayingRef.current && playerRef.current && isYT) {
+          try {
+            playerRef.current.playVideo?.();
+          } catch {}
+        }
+      } else {
+        if (isPlayingRef.current && playerRef.current && isYT) {
+          try {
+            playerRef.current.playVideo?.();
+          } catch {}
+        }
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [isYT]);
+
   return (
     <div
       ref={containerRef}
@@ -196,10 +227,10 @@ export function YouTubePlayerEmbed() {
         !isYT
           ? "pointer-events-none opacity-0 -top-[9999px] -left-[9999px] w-1 h-1 z-0"
           : isExpanded
-          ? "top-16 left-1/2 -translate-x-1/2 w-11/12 max-w-2xl h-80 sm:h-96 z-50 shadow-black/90"
+          ? "top-16 left-1/2 -translate-x-1/2 w-11/12 max-w-2xl h-80 sm:h-96 z-50 shadow-black/90 opacity-100 pointer-events-auto"
           : isDockMinimized
-          ? "bottom-28 right-6 w-64 h-14 z-40"
-          : "bottom-28 right-6 w-80 sm:w-96 h-56 z-40"
+          ? "opacity-0 pointer-events-none -top-[9999px] -left-[9999px] w-1 h-1 md:opacity-100 md:pointer-events-auto md:top-auto md:left-auto md:bottom-28 md:right-6 md:w-64 md:h-14 md:z-40"
+          : "opacity-0 pointer-events-none -top-[9999px] -left-[9999px] w-1 h-1 md:opacity-100 md:pointer-events-auto md:top-auto md:left-auto md:bottom-28 md:right-6 md:w-80 md:sm:w-96 md:h-56 md:z-40"
       }`}
     >
       {/* Header Bar with YouTube Branding & Dock Controls */}
