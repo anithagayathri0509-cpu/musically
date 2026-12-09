@@ -98,9 +98,20 @@ export function GlobalAudioPlayer() {
             </div>
 
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                {currentTrack.title}
-              </span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                  {currentTrack.title}
+                </span>
+                <span
+                  className={`text-[8px] uppercase font-bold px-1 py-0.2 rounded shrink-0 ${
+                    currentTrack.provider === "youtube"
+                      ? "bg-red-600/20 text-red-400 border border-red-500/30"
+                      : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                  }`}
+                >
+                  {currentTrack.provider === "youtube" ? "YT" : "BG"}
+                </span>
+              </div>
               <span className="text-[11px] text-[var(--text-secondary)] truncate">
                 {currentTrack.artist}
               </span>

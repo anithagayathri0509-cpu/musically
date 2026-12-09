@@ -51,7 +51,7 @@ export type PlaybackListener = (state: AudioPlaybackState) => void;
 export interface IAudioProvider {
   id: string;
   name: string;
-  loadTrack(track: Track): Promise<void>;
+  loadTrack(track: Track): void | Promise<void>;
   play(): Promise<void>;
   pause(): void;
   seek(timeInSeconds: number): void;
@@ -126,7 +126,12 @@ export class HTML5AudioProvider implements IAudioProvider {
 
     this.audio.addEventListener("play", () => {
       this.isSwitching = false;
-      this.updateState({ isPlaying: true });
+      this.updateState({ isPlaying: true, isLoading: false });
+    });
+
+    this.audio.addEventListener("playing", () => {
+      this.isSwitching = false;
+      this.updateState({ isPlaying: true, isLoading: false, error: null });
     });
 
     this.audio.addEventListener("pause", () => {
@@ -176,7 +181,7 @@ export class HTML5AudioProvider implements IAudioProvider {
     this.updateState({ error: null });
   }
 
-  async loadTrack(track: Track): Promise<void> {
+  loadTrack(track: Track): void {
     if (typeof window === "undefined") return;
     this.initAudio();
     if (!this.audio) return;

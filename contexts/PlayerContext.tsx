@@ -155,7 +155,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof window === "undefined" || !("mediaSession" in navigator)) return;
     if (typeof navigator.mediaSession.setPositionState !== "function") return;
-    if (!(duration > 0 && Number.isFinite(duration) && Number.isFinite(currentTime))) return;
+    if (!isPlaying || !(duration > 0 && Number.isFinite(duration) && Number.isFinite(currentTime))) return;
 
     const now = Date.now();
     // Always update immediately when near track start or throttled every ~1s
@@ -165,7 +165,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     try {
       navigator.mediaSession.setPositionState({
         duration,
-        playbackRate: isPlaying ? 1 : 0,
+        playbackRate: 1,
         position: Math.max(0, Math.min(currentTime, duration)),
       });
     } catch {}
@@ -287,7 +287,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           } catch {}
         }
         if (providerRef.current) {
-          await providerRef.current.loadTrack(track);
+          providerRef.current.loadTrack(track);
           await providerRef.current.play();
         }
       }
@@ -340,7 +340,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       providerRef.current.pause();
     } else {
       if (currentTime === 0) {
-        await providerRef.current.loadTrack(currentTrack);
+        providerRef.current.loadTrack(currentTrack);
       }
       await providerRef.current.play();
     }

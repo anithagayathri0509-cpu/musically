@@ -86,8 +86,17 @@ export function TrackCard({ track, allTracks, onAddToPlaylist }: TrackCardProps)
           >
             {track.title}
           </h4>
-          <p className="text-xs text-[var(--text-subdued)] truncate mt-0.5 hover:underline">
-            {track.artist}
+          <p className="text-xs text-[var(--text-subdued)] truncate mt-0.5 flex items-center gap-1.5">
+            <span className="truncate hover:underline">{track.artist}</span>
+            {track.provider === "youtube" ? (
+              <span className="text-[9px] uppercase font-bold px-1 rounded bg-red-600/20 text-red-400 border border-red-500/30 shrink-0">
+                YT
+              </span>
+            ) : (
+              <span className="text-[9px] uppercase font-bold px-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">
+                AUDIO
+              </span>
+            )}
           </p>
         </div>
 

@@ -1,15 +1,12 @@
 // Musically PWA Service Worker
-const CACHE_NAME = "musically-pwa-v1";
+const CACHE_NAME = "musically-pwa-v3";
 const STATIC_ASSETS = [
-  "/",
   "/manifest.json",
   "/icons/icon-192.png",
-  "/icons/icon-512.png",
-  "/silent.wav",
-  "/silent.mp3"
+  "/icons/icon-512.png"
 ];
 
-// Install: pre-cache critical shell assets
+// Install: pre-cache static icon/manifest assets and take control immediately
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -21,7 +18,7 @@ self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
 
-// Activate: clean up older caches
+// Activate: purge all older caches (v1, v2, stale HTML/silent.wav)
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
@@ -37,30 +34,20 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Fetch: network-first with cache fallback for HTML, cache-first for static icons
+// Fetch: only cache icons, bypass HTML/API/audio streams so newest Vercel build always loads
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  // Bypass non-GET and cross-origin video/API streams
   if (request.method !== "GET" || url.origin !== self.location.origin) {
     return;
   }
 
-  // Handle static assets
-  if (url.pathname.startsWith("/icons/") || url.pathname.endsWith(".wav") || url.pathname.endsWith(".mp3")) {
+  if (url.pathname.startsWith("/icons/")) {
     event.respondWith(
       caches.match(request).then((cachedResponse) => {
         return cachedResponse || fetch(request);
       })
-    );
-    return;
-  }
-
-  // Handle page navigations network-first
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request).catch(() => caches.match("/"))
     );
   }
 });
