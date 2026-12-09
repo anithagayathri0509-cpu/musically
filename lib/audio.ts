@@ -73,6 +73,7 @@ export class HTML5AudioProvider implements IAudioProvider {
   name = "Licensed HTML5 Audio Provider";
   private audio: HTMLAudioElement | null = null;
   private currentTrack: Track | null = null;
+  private isSwitching = false;
   private listeners: Set<PlaybackListener> = new Set();
   private endedListeners: Set<() => void> = new Set();
   private state: AudioPlaybackState = {
@@ -99,6 +100,10 @@ export class HTML5AudioProvider implements IAudioProvider {
     (this.audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
     this.audio.setAttribute("playsinline", "true");
     this.audio.setAttribute("webkit-playsinline", "true");
+    this.audio.style.display = "none";
+    if (typeof document !== "undefined" && document.body && !this.audio.parentNode) {
+      document.body.appendChild(this.audio);
+    }
 
     this.audio.addEventListener("loadstart", () => {
       this.updateState({ isLoading: true, error: null });
@@ -120,10 +125,13 @@ export class HTML5AudioProvider implements IAudioProvider {
     });
 
     this.audio.addEventListener("play", () => {
+      this.isSwitching = false;
       this.updateState({ isPlaying: true });
     });
 
     this.audio.addEventListener("pause", () => {
+      // Ignore transient pause fired when swapping audio.src for auto-next in background
+      if (this.isSwitching) return;
       this.updateState({ isPlaying: false });
     });
 
@@ -177,6 +185,7 @@ export class HTML5AudioProvider implements IAudioProvider {
 
     // Guard: YouTube tracks are exclusively handled by YouTube Player, never HTML5 audio
     if (isYouTubeTrack(track)) {
+      this.isSwitching = false;
       if (this.audio) {
         try {
           this.audio.pause();
@@ -188,6 +197,7 @@ export class HTML5AudioProvider implements IAudioProvider {
       return;
     }
 
+    this.isSwitching = true;
     this.updateState({
       isLoading: true,
       error: null,
@@ -197,18 +207,6 @@ export class HTML5AudioProvider implements IAudioProvider {
 
     this.audio.src = track.audioUrl;
     this.audio.load();
-
-    // Set mediaSession metadata for hardware keys & lockscreen
-    if ("mediaSession" in navigator && track) {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: track.title,
-        artist: track.artist,
-        album: track.album,
-        artwork: [
-          { src: track.artwork, sizes: "512x512", type: "image/jpeg" },
-        ],
-      });
-    }
   }
 
   async play(): Promise<void> {
@@ -297,6 +295,9 @@ export class HTML5AudioProvider implements IAudioProvider {
     if (this.audio) {
       this.audio.pause();
       this.audio.src = "";
+      if (this.audio.parentNode) {
+        this.audio.parentNode.removeChild(this.audio);
+      }
       this.audio = null;
     }
     this.listeners.clear();

@@ -10,7 +10,7 @@ export interface Track {
   artwork: string;
   genre?: string;
   year?: number;
-  provider?: 'licensed' | 'jamendo' | 'archive' | 'sample' | 'youtube';
+  provider?: 'licensed' | 'jamendo' | 'archive' | 'sample' | 'youtube' | 'audius';
   youtubeId?: string;
   license?: string;
   plays?: number;

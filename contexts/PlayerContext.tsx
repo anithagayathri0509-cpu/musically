@@ -151,30 +151,27 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [isPlaying]);
 
-  // Synchronize MediaSession Position State (throttled ~1s) for mobile lockscreen scrubber
+  // Synchronize MediaSession Position State for mobile lockscreen scrubber
   useEffect(() => {
     if (typeof window === "undefined" || !("mediaSession" in navigator)) return;
+    if (typeof navigator.mediaSession.setPositionState !== "function") return;
+    if (!(duration > 0 && Number.isFinite(duration) && Number.isFinite(currentTime))) return;
+
     const now = Date.now();
-    if (now - lastMediaPosUpdateRef.current < 900) return;
+    // Always update immediately when near track start or throttled every ~1s
+    if (currentTime > 0.5 && now - lastMediaPosUpdateRef.current < 900) return;
     lastMediaPosUpdateRef.current = now;
 
-    if (
-      typeof navigator.mediaSession.setPositionState === "function" &&
-      duration > 0 &&
-      Number.isFinite(duration) &&
-      Number.isFinite(currentTime)
-    ) {
-      try {
-        navigator.mediaSession.setPositionState({
-          duration,
-          playbackRate: 1,
-          position: Math.max(0, Math.min(currentTime, duration)),
-        });
-      } catch {}
-    }
+    try {
+      navigator.mediaSession.setPositionState({
+        duration,
+        playbackRate: isPlaying ? 1 : 0,
+        position: Math.max(0, Math.min(currentTime, duration)),
+      });
+    } catch {}
   }, [currentTime, duration, isPlaying]);
 
-  // Synchronize MediaSession Metadata for Lockscreen & Bluetooth (both YouTube and Catalog)
+  // Synchronize MediaSession Metadata for Lockscreen & Bluetooth (both YouTube and Audio)
   useEffect(() => {
     if (typeof window === "undefined" || !("mediaSession" in navigator) || !currentTrack) return;
 
@@ -183,13 +180,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         title: currentTrack.title,
         artist: currentTrack.artist,
         album: currentTrack.album || "Musically Hi-Fi",
-        artwork: [
-          { src: currentTrack.artwork, sizes: "96x96", type: "image/jpeg" },
-          { src: currentTrack.artwork, sizes: "128x128", type: "image/jpeg" },
-          { src: currentTrack.artwork, sizes: "192x192", type: "image/jpeg" },
-          { src: currentTrack.artwork, sizes: "512x512", type: "image/jpeg" },
-        ],
+        artwork: currentTrack.artwork ? [{ src: currentTrack.artwork }] : [],
       });
+      lastMediaPosUpdateRef.current = 0;
     } catch (e) {
       console.warn("MediaSession metadata update error:", e);
     }

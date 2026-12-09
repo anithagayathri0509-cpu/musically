@@ -102,9 +102,19 @@ export function TrackRow({
             }`}
           >
             <span className="truncate">{track.title}</span>
-            {track.provider === "youtube" && (
-              <span className="text-[9px] uppercase font-bold tracking-wider px-1 py-0.2 rounded bg-red-600/20 text-red-400 border border-red-500/30 shrink-0">
+            {track.provider === "youtube" ? (
+              <span
+                className="text-[9px] uppercase font-bold tracking-wider px-1 py-0.2 rounded bg-red-600/20 text-red-400 border border-red-500/30 shrink-0"
+                title="YouTube stream (foreground playback on mobile)"
+              >
                 YT
+              </span>
+            ) : (
+              <span
+                className="text-[9px] uppercase font-bold tracking-wider px-1 py-0.2 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0"
+                title="Direct MP3 audio stream (supports mobile background play)"
+              >
+                AUDIO
               </span>
             )}
           </p>

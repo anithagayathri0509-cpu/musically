@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { INITIAL_TRACKS, INITIAL_ALBUMS, INITIAL_ARTISTS, GENRE_CATEGORIES } from "@/services/music/catalog";
 import { searchYouTubeMusic } from "@/services/music/youtubeService";
+import { searchAudiusMusic } from "@/services/music/audiusService";
 import { getUserPlaylists, searchPlaylists } from "@/services/playlist/playlistService";
 import { getCurrentUser } from "@/lib/auth";
 import { Track } from "@/lib/types";
@@ -40,18 +41,26 @@ export async function GET(req: Request) {
     );
   }
 
-  // Search live YouTube tracks if query is provided
+  // Search live YouTube & Audius open-audio tracks in parallel if query is provided
   let youtubeTracks: Track[] = [];
+  let audiusTracks: Track[] = [];
   if (query) {
-    try {
-      youtubeTracks = await searchYouTubeMusic(query, 16);
-    } catch (err) {
-      console.warn("YouTube search failed, continuing with catalog tracks:", err);
-    }
+    const [ytRes, audRes] = await Promise.allSettled([
+      searchYouTubeMusic(query, 14),
+      searchAudiusMusic(query, 10),
+    ]);
+    if (ytRes.status === "fulfilled") youtubeTracks = ytRes.value;
+    if (audRes.status === "fulfilled") audiusTracks = audRes.value;
   }
 
-  // Prioritize YouTube search results if requested by user query, then local tracks
-  const combinedTracks: Track[] = [...youtubeTracks, ...localTracks];
+  // Interleave background-playable audio tracks with YouTube results so users have both options
+  const combinedTracks: Track[] = [];
+  const maxLen = Math.max(audiusTracks.length, youtubeTracks.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (i < audiusTracks.length) combinedTracks.push(audiusTracks[i]);
+    if (i < youtubeTracks.length) combinedTracks.push(youtubeTracks[i]);
+  }
+  combinedTracks.push(...localTracks);
 
   // Search matching artists
   const filteredArtists = queryLower

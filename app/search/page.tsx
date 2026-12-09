@@ -33,6 +33,7 @@ function SearchContent() {
     playlists: [],
   });
   const [loading, setLoading] = useState(false);
+  const [audioOnlyFilter, setAudioOnlyFilter] = useState(false);
   const [, startTransition] = useTransition();
 
   useEffect(() => {
@@ -95,8 +96,12 @@ function SearchContent() {
     });
   };
 
-  const topResult = results.tracks[0];
+  const displayedTracks = audioOnlyFilter
+    ? results.tracks.filter((t) => t.provider !== "youtube")
+    : results.tracks;
+  const topResult = displayedTracks[0];
   const hasResults =
+    displayedTracks.length > 0 ||
     results.tracks.length > 0 ||
     results.artists.length > 0 ||
     results.albums.length > 0 ||
@@ -167,7 +172,7 @@ function SearchContent() {
                 <div className="lg:col-span-4 flex flex-col">
                   <h3 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] mb-3">Top Result</h3>
                   <div
-                    onClick={() => playTrack(topResult, results.tracks)}
+                    onClick={() => playTrack(topResult, displayedTracks)}
                     className="group flex-1 p-6 rounded-2xl bg-[var(--bg-card)] hover:bg-[var(--bg-card-hover)] transition border border-[var(--border-subtle)] hover:border-[#facc15]/30 cursor-pointer flex flex-col justify-between relative shadow-xl"
                   >
                     <div>
@@ -191,7 +196,7 @@ function SearchContent() {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          playTrack(topResult, results.tracks);
+                          playTrack(topResult, displayedTracks);
                         }}
                         className="w-12 h-12 rounded-full neon-gradient-gold text-black flex items-center justify-center shadow-[0_0_15px_rgba(250,204,21,0.5)] opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition hover:scale-105"
                       >
@@ -204,16 +209,47 @@ function SearchContent() {
 
               {/* Matching Tracks list */}
               <div className={`${topResult ? "lg:col-span-8" : "lg:col-span-12"} flex flex-col`}>
-                <h3 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] mb-3">Songs</h3>
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <h3 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">Songs</h3>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setAudioOnlyFilter(false)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold transition ${
+                        !audioOnlyFilter
+                          ? "neon-gradient-gold text-black"
+                          : "bg-[var(--bg-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)]"
+                      }`}
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAudioOnlyFilter(true)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold transition ${
+                        audioOnlyFilter
+                          ? "bg-emerald-500 text-black font-bold"
+                          : "bg-[var(--bg-card)] text-emerald-400 border border-emerald-500/30"
+                      }`}
+                    >
+                      BG Audio Ready
+                    </button>
+                  </div>
+                </div>
                 <div className="space-y-1">
-                  {results.tracks.slice(0, 5).map((track, idx) => (
+                  {displayedTracks.slice(0, 12).map((track, idx) => (
                     <TrackRow
                       key={`${track.id}-${idx}`}
                       track={track}
                       index={idx}
-                      allTracks={results.tracks}
+                      allTracks={displayedTracks}
                     />
                   ))}
+                  {displayedTracks.length === 0 && (
+                    <p className="text-xs text-[var(--text-subdued)] py-6 text-center">
+                      No direct background-audio tracks matched this query. Switch to &quot;All&quot; to see YouTube results.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
