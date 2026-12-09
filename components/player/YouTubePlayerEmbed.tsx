@@ -38,8 +38,11 @@ export function YouTubePlayerEmbed() {
   const playNextRef = useRef(playNext);
   playNextRef.current = playNext;
 
+  const isApiReadyRef = useRef(false);
   const [isApiReady, setIsApiReady] = useState(false);
   const [isDockMinimized, setIsDockMinimized] = useState(false);
+  const hasShownMobileBgNoticeRef = useRef(false);
+  const wasPlayingBeforeHideRef = useRef(false);
 
   const isYT = isYouTubeTrack(currentTrack);
   const videoId = extractYouTubeId(currentTrack);
@@ -109,13 +112,6 @@ export function YouTubePlayerEmbed() {
             } else if (event.data === 2) {
               // Ignore transient paused states during track transitions
               if (!isSwitchingTrackRef.current) {
-                // If paused while document is hidden on mobile, immediately resume background audio
-                if (typeof document !== "undefined" && document.hidden && isPlayingRef.current) {
-                  try {
-                    playerRef.current.playVideo?.();
-                    return;
-                  } catch {}
-                }
                 setIsPlayingState(false);
               }
             } else if (event.data === 0) {
@@ -196,21 +192,46 @@ export function YouTubePlayerEmbed() {
     return () => clearInterval(interval);
   }, [isYT, isPlaying, updatePlaybackTime]);
 
-  // Maintain background playback on mobile when switching apps or locking screen
+  // Sync visibility changes honestly for YouTube embeds on mobile
   useEffect(() => {
     if (typeof document === "undefined") return;
+    isApiReadyRef.current = isApiReady;
 
     const handleVisibilityChange = () => {
-      if (document.hidden) {
-        if (isPlayingRef.current && playerRef.current && isYT) {
+      if (!isYT || !playerRef.current) return;
+
+      if (document.hidden && isPlayingRef.current) {
+        wasPlayingBeforeHideRef.current = true;
+        // Attempt playback continuation; mobile browsers pause cross-origin YouTube <video> iframes in background
+        try {
+          playerRef.current.playVideo?.();
+        } catch {}
+
+        // After short delay, check if mobile browser paused the YouTube iframe anyway
+        setTimeout(() => {
+          if (!document.hidden || !playerRef.current) return;
           try {
-            playerRef.current.playVideo?.();
+            const ytState = playerRef.current.getPlayerState?.();
+            // State 1 = PLAYING, 3 = BUFFERING. Anything else means OS/YouTube paused it.
+            if (ytState !== 1 && ytState !== 3) {
+              setIsPlayingState(false);
+            }
           } catch {}
-        }
-      } else {
-        if (isPlayingRef.current && playerRef.current && isYT) {
+        }, 800);
+      } else if (!document.hidden) {
+        const wasPlaying = wasPlayingBeforeHideRef.current;
+        wasPlayingBeforeHideRef.current = false;
+        if (wasPlaying) {
           try {
-            playerRef.current.playVideo?.();
+            const ytState = playerRef.current.getPlayerState?.();
+            const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+            if (isMobile && ytState !== 1 && ytState !== 3 && !hasShownMobileBgNoticeRef.current) {
+              hasShownMobileBgNoticeRef.current = true;
+              toast(
+                "Mobile browsers pause YouTube video streams when minimized or locked. Licensed MP3 tracks play in the background.",
+                "info"
+              );
+            }
           } catch {}
         }
       }
@@ -218,7 +239,7 @@ export function YouTubePlayerEmbed() {
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [isYT]);
+  }, [isYT, isApiReady, setIsPlayingState, toast]);
 
   return (
     <div
@@ -227,10 +248,10 @@ export function YouTubePlayerEmbed() {
         !isYT
           ? "pointer-events-none opacity-0 -top-[9999px] -left-[9999px] w-1 h-1 z-0"
           : isExpanded
-          ? "top-16 left-1/2 -translate-x-1/2 w-11/12 max-w-2xl h-80 sm:h-96 z-50 shadow-black/90 opacity-100 pointer-events-auto"
+          ? "top-20 left-1/2 -translate-x-1/2 w-11/12 max-w-2xl h-64 sm:h-96 z-[60] shadow-black/90 opacity-100 pointer-events-auto"
           : isDockMinimized
-          ? "opacity-0 pointer-events-none -top-[9999px] -left-[9999px] w-1 h-1 md:opacity-100 md:pointer-events-auto md:top-auto md:left-auto md:bottom-28 md:right-6 md:w-64 md:h-14 md:z-40"
-          : "opacity-0 pointer-events-none -top-[9999px] -left-[9999px] w-1 h-1 md:opacity-100 md:pointer-events-auto md:top-auto md:left-auto md:bottom-28 md:right-6 md:w-80 md:sm:w-96 md:h-56 md:z-40"
+          ? "bottom-16 right-2 w-[220px] h-[124px] z-0 pointer-events-none md:opacity-100 md:pointer-events-auto md:top-auto md:left-auto md:bottom-28 md:right-6 md:w-64 md:h-14 md:z-40"
+          : "bottom-16 right-2 w-[220px] h-[124px] z-0 pointer-events-none md:opacity-100 md:pointer-events-auto md:top-auto md:left-auto md:bottom-28 md:right-6 md:w-80 lg:w-96 md:h-56 md:z-40"
       }`}
     >
       {/* Header Bar with YouTube Branding & Dock Controls */}

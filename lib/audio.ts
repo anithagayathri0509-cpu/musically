@@ -96,6 +96,9 @@ export class HTML5AudioProvider implements IAudioProvider {
     this.audio = new Audio();
     this.audio.preload = "auto";
     this.audio.volume = this.state.volume;
+    (this.audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+    this.audio.setAttribute("playsinline", "true");
+    this.audio.setAttribute("webkit-playsinline", "true");
 
     this.audio.addEventListener("loadstart", () => {
       this.updateState({ isLoading: true, error: null });

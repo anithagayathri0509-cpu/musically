@@ -25,7 +25,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-[var(--bg-main)] select-none text-[var(--text-primary)]">
       {/* Top Body (Sidebar + Content View) */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden relative z-10 bg-[var(--bg-main)]">
         {/* Sidebar */}
         <Sidebar onCreatePlaylistClick={openCreatePlaylist} />
 

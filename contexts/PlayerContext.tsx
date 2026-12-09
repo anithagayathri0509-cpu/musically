@@ -95,26 +95,25 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const shuffleRef = useRef<boolean>(shuffle);
   shuffleRef.current = shuffle;
 
-  const playNextRef = useRef<() => Promise<void>>(() => Promise.resolve());
-  const bgAudioRef = useRef<HTMLAudioElement | null>(null);
+  const isPlayingRef = useRef<boolean>(isPlaying);
+  isPlayingRef.current = isPlaying;
 
-  // Initialize Audio Provider & Mobile Background Audio Session Bridge
+  const currentTimeRef = useRef<number>(currentTime);
+  currentTimeRef.current = currentTime;
+
+  const durationRef = useRef<number>(duration);
+  durationRef.current = duration;
+
+  const playNextRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const playPreviousRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const togglePlayRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const seekRef = useRef<(seconds: number) => void>(() => {});
+  const lastMediaPosUpdateRef = useRef<number>(0);
+
+  // Initialize Audio Provider
   useEffect(() => {
     const audioProvider = new HTML5AudioProvider();
     providerRef.current = audioProvider;
-
-    // Mobile background audio bridge: Keep a silent looping audio element to maintain
-    // active OS media playback session priority when user switches apps or locks mobile screen
-    if (typeof window !== "undefined") {
-      try {
-        const bgAudio = new Audio("/silent.wav");
-        bgAudio.loop = true;
-        bgAudio.volume = 0.05;
-        bgAudioRef.current = bgAudio;
-      } catch (e) {
-        console.warn("Silent audio init error:", e);
-      }
-    }
 
     const unsubscribe = audioProvider.onStateChange((state: AudioPlaybackState) => {
       // YouTube tracks are exclusively handled by YouTubePlayerEmbed, never HTML5 audio
@@ -138,24 +137,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       unsubscribe();
       unEnded?.();
       audioProvider.cleanup();
-      if (bgAudioRef.current) {
-        bgAudioRef.current.pause();
-        bgAudioRef.current.src = "";
-      }
     };
   }, []);
 
-  // Synchronize Mobile Background Audio Session & MediaSession Playback State
+  // Synchronize MediaSession Playback State
   useEffect(() => {
     if (typeof window === "undefined") return;
-
-    if (bgAudioRef.current) {
-      if (isPlaying) {
-        bgAudioRef.current.play().catch(() => {});
-      } else {
-        bgAudioRef.current.pause();
-      }
-    }
 
     if ("mediaSession" in navigator) {
       try {
@@ -163,6 +150,29 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       } catch {}
     }
   }, [isPlaying]);
+
+  // Synchronize MediaSession Position State (throttled ~1s) for mobile lockscreen scrubber
+  useEffect(() => {
+    if (typeof window === "undefined" || !("mediaSession" in navigator)) return;
+    const now = Date.now();
+    if (now - lastMediaPosUpdateRef.current < 900) return;
+    lastMediaPosUpdateRef.current = now;
+
+    if (
+      typeof navigator.mediaSession.setPositionState === "function" &&
+      duration > 0 &&
+      Number.isFinite(duration) &&
+      Number.isFinite(currentTime)
+    ) {
+      try {
+        navigator.mediaSession.setPositionState({
+          duration,
+          playbackRate: 1,
+          position: Math.max(0, Math.min(currentTime, duration)),
+        });
+      } catch {}
+    }
+  }, [currentTime, duration, isPlaying]);
 
   // Synchronize MediaSession Metadata for Lockscreen & Bluetooth (both YouTube and Catalog)
   useEffect(() => {
@@ -671,43 +681,57 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     volume,
   ]);
 
-  // Synchronize Hardware Media Keys & Mobile Lockscreen Controls
+  // Keep live action refs updated so MediaSession handlers never tear down mid-playback
+  togglePlayRef.current = togglePlay;
+  playPreviousRef.current = playPrevious;
+  seekRef.current = seek;
+
+  // Register Hardware Media Keys & Mobile Lockscreen Controls once via stable refs
   useEffect(() => {
     if (typeof window === "undefined" || !("mediaSession" in navigator)) return;
 
-    const setHandler = (action: MediaSessionAction, handler: (() => void) | ((details: any) => void) | null) => {
+    const setHandler = (
+      action: MediaSessionAction,
+      handler: ((details: MediaSessionActionDetails) => void) | null
+    ) => {
       try {
         navigator.mediaSession.setActionHandler(action, handler);
       } catch {}
     };
 
     setHandler("play", () => {
-      togglePlay();
-    });
-    setHandler("pause", () => {
-      togglePlay();
-    });
-    setHandler("previoustrack", () => {
-      playPrevious();
-    });
-    setHandler("nexttrack", () => {
-      playNext();
-    });
-    setHandler("seekto", (details: any) => {
-      if (details && typeof details.seekTime === "number") {
-        seek(details.seekTime);
+      if (!isPlayingRef.current) {
+        togglePlayRef.current();
       }
     });
-    setHandler("seekbackward", (details: any) => {
-      const offset = (details && details.seekOffset) || 10;
-      seek(Math.max(0, currentTime - offset));
+    setHandler("pause", () => {
+      if (isPlayingRef.current) {
+        togglePlayRef.current();
+      }
     });
-    setHandler("seekforward", (details: any) => {
-      const offset = (details && details.seekOffset) || 10;
-      seek(Math.min(duration, currentTime + offset));
+    setHandler("previoustrack", () => {
+      playPreviousRef.current();
+    });
+    setHandler("nexttrack", () => {
+      playNextRef.current();
+    });
+    setHandler("seekto", (details) => {
+      if (details && typeof details.seekTime === "number") {
+        seekRef.current(details.seekTime);
+      }
+    });
+    setHandler("seekbackward", (details) => {
+      const offset = details?.seekOffset || 10;
+      seekRef.current(Math.max(0, currentTimeRef.current - offset));
+    });
+    setHandler("seekforward", (details) => {
+      const offset = details?.seekOffset || 10;
+      seekRef.current(Math.min(durationRef.current || Infinity, currentTimeRef.current + offset));
     });
     setHandler("stop", () => {
-      togglePlay();
+      if (isPlayingRef.current) {
+        togglePlayRef.current();
+      }
     });
 
     return () => {
@@ -723,7 +747,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       ];
       actions.forEach((act) => setHandler(act, null));
     };
-  }, [togglePlay, playNext, playPrevious, seek, currentTime, duration]);
+  }, []);
 
   return (
     <PlayerContext.Provider
